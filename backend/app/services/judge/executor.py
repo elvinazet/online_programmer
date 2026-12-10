@@ -32,6 +32,7 @@ class RunResult:
     time_ms: int
     timed_out: bool = False
     oom: bool = False
+    stderr: str = ""
 
 
 # --------------------------- Local (subprocess) ---------------------------
@@ -96,6 +97,7 @@ class LocalSession:
             stdout=(proc.stdout or "")[:MAX_OUTPUT_BYTES],
             exit_code=proc.returncode,
             time_ms=elapsed,
+            stderr=(proc.stderr or "")[:MAX_OUTPUT_BYTES],
         )
 
     def close(self):
@@ -168,7 +170,12 @@ class DockerSession:
             return RunResult("", 137, elapsed, oom=True)
         if proc.returncode == 124:
             return RunResult("", 124, elapsed, timed_out=True)
-        return RunResult(stdout=proc.stdout, exit_code=proc.returncode, time_ms=elapsed)
+        return RunResult(
+            stdout=(proc.stdout or "")[:MAX_OUTPUT_BYTES],
+            exit_code=proc.returncode,
+            time_ms=elapsed,
+            stderr=(proc.stderr or "")[:MAX_OUTPUT_BYTES],
+        )
 
     def close(self):
         pass

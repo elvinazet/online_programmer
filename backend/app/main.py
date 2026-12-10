@@ -13,6 +13,7 @@ from app.api.codeforces import router as codeforces_router
 from app.api.content import router as content_router
 from app.api.exams import router as exams_router
 from app.api.groups import router as groups_router
+from app.api.playground import router as playground_router
 from app.api.problems import router as problems_router
 from app.api.quiz import router as quiz_router
 from app.api.stats import router as stats_router
@@ -50,6 +51,7 @@ app.include_router(content_router, prefix="/api")
 app.include_router(quiz_router, prefix="/api")
 app.include_router(problems_router, prefix="/api")
 app.include_router(submissions_router, prefix="/api")
+app.include_router(playground_router, prefix="/api")
 app.include_router(codeforces_router, prefix="/api")
 app.include_router(stats_router, prefix="/api")
 app.include_router(exams_router, prefix="/api")

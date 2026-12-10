@@ -57,8 +57,8 @@ export default function LessonPage({ params }: { params: { id: string } }) {
             <h2 className="section-title mb-1">Песочница</h2>
             <p className="muted mb-3 text-sm">
               {sample.language === "python"
-                ? "Запустите Python прямо в браузере (Pyodide) — меняйте код и экспериментируйте."
-                : "Редактируйте пример на C++. Запуск и проверка C++ — в разделе «Задачи» (серверный sandbox)."}
+                ? "Запустите Python прямо в браузере — меняйте код и экспериментируйте. Данные для input() вводите в поле ниже."
+                : "Редактируйте пример на C++ и нажмите «Запустить» — код скомпилируется и выполнится на сервере. Данные для cin вводите в поле ниже."}
             </p>
             <CodeRunner initialCode={sample.code} language={sample.language} />
           </section>

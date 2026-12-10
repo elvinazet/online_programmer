@@ -8,6 +8,7 @@ from app.models.user import StudentProfile
 from app.services.cf_poll import sync_user_solved
 from app.services.codeforces import CodeforcesClient
 from app.services.judge.dispatch import run_judge_sync
+from app.services.judge.playground import run_code
 from app.services.rate_limit import get_default_limiter
 from app.workers.celery_app import celery_app
 
@@ -17,6 +18,11 @@ logger = logging.getLogger("app.workers")
 @celery_app.task(name="app.workers.tasks.run_judge_task")
 def run_judge_task(submission_id: int) -> None:
     run_judge_sync(submission_id)
+
+
+@celery_app.task(name="app.workers.tasks.run_code_task")
+def run_code_task(language: str, source_code: str, stdin: str) -> dict:
+    return run_code(language, source_code, stdin)
 
 
 @celery_app.task(name="app.workers.tasks.poll_all_codeforces")
