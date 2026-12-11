@@ -148,7 +148,9 @@ code, pre, kbd, .font-mono, .monaco-editor { font-family: var(--mono); font-vari
   }
   .hl-pink { background: var(--pink); padding: 0 0.25em; border-radius: 10px; }
 
-  .page-title { font-family: var(--display); @apply font-black; font-size: clamp(1.7rem, 3.4vw, 2.4rem); line-height: 1.15; }
+  .page-title { font-family: var(--display); @apply font-black; font-size: clamp(1.7rem, 3.4vw, 2.4rem); line-height: 1.15; overflow-wrap: break-word; hyphens: auto; }
+  /* в узких карточках входа/регистрации широкий шрифт должен помещаться */
+  .auth-title { font-size: clamp(1.2rem, 5.4vw, 1.85rem); }
   .section-title { font-family: var(--display); @apply font-bold; font-size: 1.25rem; }
 
   .table-row { border-bottom: 2px dashed var(--hairline); }

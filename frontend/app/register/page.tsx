@@ -38,12 +38,12 @@ export default function RegisterPage() {
 
   if (done) {
     return (
-      <div className="mx-auto mt-8 max-w-sm">
+      <div className="mx-auto mt-8 w-full max-w-md">
         <div className="card p-7 text-center">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[var(--surface-2)] text-[var(--primary)]">
             <Icon name="mail" className="h-7 w-7" />
           </div>
-          <h1 className="page-title mt-3">Почти готово</h1>
+          <h1 className="page-title auth-title mt-3">Почти готово</h1>
           <p className="muted mt-2 text-sm">
             Мы отправили письмо для подтверждения email. В dev-режиме ссылка печатается
             в лог контейнера <code>api</code>.
@@ -55,9 +55,9 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto mt-8 max-w-sm">
+    <div className="mx-auto mt-8 w-full max-w-md">
       <div className="card p-7">
-        <h1 className="page-title mb-1">Создать аккаунт</h1>
+        <h1 className="page-title auth-title mb-1">Создать аккаунт</h1>
         <p className="muted mb-5 text-sm">Начните учиться уже сегодня.</p>
         <form onSubmit={onSubmit} className="space-y-3">
           <div>

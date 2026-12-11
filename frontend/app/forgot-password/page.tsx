@@ -24,9 +24,9 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="mx-auto mt-8 max-w-sm">
+    <div className="mx-auto mt-8 w-full max-w-md">
       <div className="card p-7">
-        <h1 className="page-title mb-1">Восстановление пароля</h1>
+        <h1 className="page-title auth-title mb-1">Восстановление пароля</h1>
         <p className="muted mb-5 text-sm">Пришлём ссылку для сброса на email.</p>
         <form onSubmit={onSubmit} className="space-y-3">
           <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="input" />

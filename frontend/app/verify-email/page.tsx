@@ -30,7 +30,7 @@ export default function VerifyEmailPage() {
   }, []);
 
   return (
-    <div className="mx-auto mt-8 max-w-sm">
+    <div className="mx-auto mt-8 w-full max-w-md">
       <div className="card p-7 text-center">
         <div
           className={`mx-auto grid h-14 w-14 place-items-center rounded-2xl ${
@@ -46,7 +46,7 @@ export default function VerifyEmailPage() {
             className="h-7 w-7"
           />
         </div>
-        <h1 className="page-title mt-3">Подтверждение email</h1>
+        <h1 className="page-title auth-title mt-3">Подтверждение email</h1>
         <p className={`mt-2 text-sm ${state === "error" ? "badge-danger badge w-full justify-center py-2" : "muted"}`}>
           {state === "pending" && <Spinner />} {message}
         </p>

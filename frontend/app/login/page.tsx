@@ -29,9 +29,9 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto mt-8 max-w-sm">
+    <div className="mx-auto mt-8 w-full max-w-md">
       <div className="card p-7">
-        <h1 className="page-title mb-1">С возвращением</h1>
+        <h1 className="page-title auth-title mb-1">С возвращением</h1>
         <p className="muted mb-5 text-sm">Войдите, чтобы продолжить обучение.</p>
         <form onSubmit={onSubmit} className="space-y-3">
           <div>
