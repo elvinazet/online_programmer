@@ -12,6 +12,7 @@ from app.models.submission import (
     Submission,
     SubmissionStatus,
 )
+from app.services.stars import on_problem_solved
 from app.services.streak import bump_streak
 
 
@@ -37,7 +38,9 @@ def _mark_solved(db: Session, student_id: int, problem_id: int) -> None:
                 solved_at=datetime.now(timezone.utc),
             )
         )
+        db.flush()
         bump_streak(db, student_id)
+        on_problem_solved(db, student_id, problem_id)
         db.commit()
 
 

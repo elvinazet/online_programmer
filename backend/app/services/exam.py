@@ -17,6 +17,8 @@ from app.models.exam import (
 from app.models.quiz import Question, QuestionType
 from app.models.submission import Submission
 from app.services.quiz import grade_answer
+from app.models.gamification import StarReason
+from app.services.stars import STARS_EXAM, award
 
 
 class ExamError(Exception):
@@ -203,8 +205,10 @@ def finalize_attempt(db: Session, attempt: ExamAttempt, timed_out: bool = False)
     attempt.status = AttemptStatus.timed_out if timed_out else AttemptStatus.submitted
     attempt.submitted_at = _utcnow()
 
-    if passed and exam.target_level_id:
-        unlock_level(db, attempt.student_id, exam.target_level_id)
+    if passed:
+        if exam.target_level_id:
+            unlock_level(db, attempt.student_id, exam.target_level_id)
+        award(db, attempt.student_id, StarReason.exam, exam.id, STARS_EXAM)
         attempt.next_retake_allowed_at = None
     else:
         attempt.next_retake_allowed_at = _utcnow() + timedelta(days=exam.retake_delay_days)

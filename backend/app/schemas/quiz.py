@@ -55,10 +55,17 @@ class ProgressOut(BaseModel):
 class LessonDetailOut(BaseModel):
     id: int
     module_id: int
+    course_id: int
+    course_title: str
+    language: str
     title: str
     content_md: str
     questions: list[QuestionPublicOut]
     progress: ProgressOut | None = None
+    prev_lesson_id: int | None = None
+    next_lesson_id: int | None = None
+    next_locked: bool = False
+    pass_threshold: int = 80
 
 
 class QuizAnswer(BaseModel):
@@ -81,4 +88,9 @@ class QuizResultOut(BaseModel):
     score: int
     passed: bool
     status: ProgressStatus
+    correct_count: int
+    total: int
+    pass_threshold: int
+    stars_awarded: int = 0
+    next_lesson_id: int | None = None
     results: list[QuizResultItem]

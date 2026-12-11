@@ -1,5 +1,5 @@
 """Схемы учебного контента и дерева курса."""
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.content import CourseLanguage, LevelName
 from app.models.quiz import ProgressStatus
@@ -7,14 +7,18 @@ from app.models.quiz import ProgressStatus
 
 # --- Создание / обновление ---
 class CourseCreate(BaseModel):
-    title: str
+    title: str = Field(min_length=1, max_length=255)
     language: CourseLanguage
-    description: str | None = None
+    description: str | None = Field(None, max_length=5000)
+    learn_points: list[str] | None = None
+    benefits: str | None = Field(None, max_length=5000)
 
 
 class CourseUpdate(BaseModel):
-    title: str | None = None
-    description: str | None = None
+    title: str | None = Field(None, min_length=1, max_length=255)
+    description: str | None = Field(None, max_length=5000)
+    learn_points: list[str] | None = None
+    benefits: str | None = Field(None, max_length=5000)
 
 
 class LevelCreate(BaseModel):
@@ -28,8 +32,8 @@ class ModuleCreate(BaseModel):
 
 
 class LessonCreate(BaseModel):
-    title: str
-    content_md: str = ""
+    title: str = Field(min_length=1, max_length=255)
+    content_md: str = Field("", max_length=200_000)
     order_index: int | None = None
 
 
@@ -47,6 +51,10 @@ class CourseOut(BaseModel):
     title: str
     language: CourseLanguage
     description: str | None = None
+    learn_points: list[str] | None = None
+    benefits: str | None = None
+    lessons_total: int = 0
+    lessons_done: int = 0
 
 
 class LevelOut(BaseModel):
@@ -83,6 +91,8 @@ class LessonNode(BaseModel):
     title: str
     order_index: int
     status: ProgressStatus | None = None
+    quiz_score: int | None = None
+    locked: bool = False
 
 
 class ModuleNode(BaseModel):
@@ -96,6 +106,9 @@ class LevelNode(BaseModel):
     id: int
     name: LevelName
     order_index: int
+    unlocked: bool = True
+    unlock_reason: str = "first"
+    stars_required: int = 0
     modules: list[ModuleNode]
 
 
@@ -104,4 +117,8 @@ class CourseTreeOut(BaseModel):
     title: str
     language: CourseLanguage
     description: str | None = None
+    learn_points: list[str] | None = None
+    benefits: str | None = None
+    stars: int = 0
+    placement_tier: str | None = None  # None — ученик ещё не проходил вступительный тест
     levels: list[LevelNode]

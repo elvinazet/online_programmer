@@ -6,6 +6,11 @@ import { Icon, type IconName } from "./Icon";
 
 const FEATURES: { icon: IconName; title: string; text: string }[] = [
   {
+    icon: "rocket",
+    title: "Тест уровня перед стартом",
+    text: "15 вопросов по языку — и мы подберём уровень: новичок, junior, medium или senior. Сильным сразу открываем сложные уровни. Только начинаешь? Просто выбери «Только начинаю путь».",
+  },
+  {
     icon: "book",
     title: "Интерактивные учебники",
     text: "C++ и Python: курс → уровень → модуль → урок. Markdown с подсветкой кода, примеры с запуском прямо в браузере и мини-квиз в конце каждого урока.",
@@ -86,9 +91,9 @@ print(a + b)`}
         <h2 className="section-title mb-1 text-2xl">Чему и как учим</h2>
         <p className="muted mb-6">Всё, что нужно, чтобы дойти от первой строчки кода до серьёзных задач.</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {FEATURES.map((f) => (
-            <div key={f.title} className="card p-6">
-              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[var(--surface-2)] text-[var(--primary)]">
+          {FEATURES.map((f, i) => (
+            <div key={f.title} className={`card card-hover p-6 ${i === 0 ? "bg-[#fff3c4] sm:col-span-2" : ""}`}>
+              <div className="grid h-12 w-12 -rotate-6 place-items-center rounded-2xl border-[2.5px] border-[var(--ink)] shadow-[2px_2px_0_var(--ink)]" style={{ background: ["var(--star)", "var(--accent)", "var(--sky)", "var(--pink)", "var(--orange)"][i % 5] }}>
                 <Icon name={f.icon} className="h-6 w-6" />
               </div>
               <h3 className="mt-3 text-lg font-extrabold">{f.title}</h3>
@@ -99,18 +104,17 @@ print(a + b)`}
       </section>
 
       {/* PROGRESS (dark accent band) */}
-      <section className="relative overflow-hidden rounded-[26px] bg-[var(--ink)] p-8 text-white sm:p-10">
+      <section className="relative overflow-hidden rounded-[26px] border-[2.5px] border-[var(--ink)] bg-[var(--ink)] p-8 text-white shadow-[6px_6px_0_var(--primary)] sm:p-10">
         <Burst points={16} inner={0.7} className="absolute -left-8 -top-8 h-32 w-32 text-white/5" />
         <p className="eyebrow" style={{ color: "var(--accent)" }}>Виден каждый шаг</p>
         <h2 className="mt-2 text-2xl font-black sm:text-3xl">Прогресс, который мотивирует</h2>
-        <p className="mt-2 max-w-2xl text-white/70">
-          Отмечаем серию дней с решениями, копим статистику по темам и сложности,
-          храним историю экзаменов. Новый уровень открывается только после сдачи —
-          как в настоящей игре.
+        <p className="mt-2 max-w-2xl text-white/75">
+          За каждый урок, задачу, экзамен и тест ты получаешь звёзды. Собрал 1000 ★ — открывается
+          следующий уровень курса. А в профиле видно, сколько решено и какие темы уже покорены.
         </p>
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {([
-            { icon: "fire", t: "streak за активность" },
+            { icon: "sparkles", t: "звёзды за каждый шаг" },
             { icon: "chart", t: "статистика по темам" },
             { icon: "trophy", t: "история экзаменов" },
             { icon: "unlock", t: "уровни открываются" },
@@ -180,7 +184,7 @@ print(a + b)`}
       </section>
 
       {/* CTA */}
-      <section className="relative overflow-hidden rounded-[26px] bg-[var(--primary)] p-10 text-center text-white">
+      <section className="relative overflow-hidden rounded-[26px] border-[2.5px] border-[var(--ink)] bg-[var(--primary)] p-10 text-center text-white shadow-[6px_6px_0_var(--ink)]">
         <Burst points={10} inner={0.4} className="float absolute right-8 top-6 h-16 w-16 text-[var(--accent)]" />
         <h2 className="text-3xl font-black sm:text-4xl">Готов написать первый код?</h2>
         <p className="mx-auto mt-2 max-w-xl text-white/80">

@@ -14,7 +14,7 @@ import type { AttemptDetail } from "@/lib/types";
 
 export default function AttemptPage({ params }: { params: { id: string } }) {
   const attemptId = Number(params.id);
-  const { user, loading } = useAuth();
+  const { user, loading, refresh: refreshUser } = useAuth();
   const router = useRouter();
   const [attempt, setAttempt] = useState<AttemptDetail | null>(null);
   const [answers, setAnswers] = useState<Record<number, unknown>>({});
@@ -88,6 +88,7 @@ export default function AttemptPage({ params }: { params: { id: string } }) {
   async function submit() {
     try {
       setAttempt(await api.post<AttemptDetail>(`/attempts/${attemptId}/submit`));
+      refreshUser(); // звёзды за сданный экзамен
     } catch (e: any) {
       setError(e.message);
     }

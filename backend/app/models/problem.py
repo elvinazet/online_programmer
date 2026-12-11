@@ -68,3 +68,53 @@ class ProblemTest(Base):
     order_index: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     problem: Mapped["Problem"] = relationship(back_populates="tests")
+
+
+class CollectionTopic(str, enum.Enum):
+    algorithms = "algorithms"
+    training = "training"
+
+
+class CollectionDifficulty(str, enum.Enum):
+    light = "light"
+    medium = "medium"
+    hard = "hard"
+
+
+class ProblemCollection(Base, TimestampMixin):
+    """Сборник задач: тема (алгоритмы / тренировки) × режим (light / medium / hard)."""
+
+    __tablename__ = "problem_collections"
+
+    id: Mapped[int] = mapped_column(BigInt, primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    topic: Mapped[CollectionTopic] = mapped_column(
+        Enum(CollectionTopic, name="collection_topic"), nullable=False
+    )
+    difficulty: Mapped[CollectionDifficulty] = mapped_column(
+        Enum(CollectionDifficulty, name="collection_difficulty"), nullable=False
+    )
+    order_index: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    items: Mapped[list["CollectionProblem"]] = relationship(
+        order_by="CollectionProblem.order_index", cascade="all, delete-orphan"
+    )
+
+
+class CollectionProblem(Base):
+    __tablename__ = "collection_problems"
+    __table_args__ = (
+        UniqueConstraint("collection_id", "problem_id", name="uq_collection_problem"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInt, primary_key=True, autoincrement=True)
+    collection_id: Mapped[int] = mapped_column(
+        BigInt, ForeignKey("problem_collections.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    problem_id: Mapped[int] = mapped_column(
+        BigInt, ForeignKey("problems.id", ondelete="CASCADE"), nullable=False
+    )
+    order_index: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    problem: Mapped["Problem"] = relationship()

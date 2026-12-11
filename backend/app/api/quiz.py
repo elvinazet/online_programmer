@@ -1,11 +1,14 @@
 """Эндпоинты банка вопросов, мини-квиза урока и его прохождения."""
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, require_role
 from app.db.session import get_db
-from app.models.content import Lesson, Module
+from app.models.content import Course, Lesson, Level, Module
+from app.models.gamification import StarEvent, StarReason
 from app.models.quiz import LessonQuestion, ProgressStatus, Question, QuestionType
 from app.models.user import User, UserRole
 from app.schemas.auth import MessageResponse
@@ -21,6 +24,8 @@ from app.schemas.quiz import (
     QuizSubmitRequest,
 )
 from app.services import quiz as quiz_service
+from app.services.access import ensure_lesson_open, lesson_lock_map, ordered_level_lessons
+from app.services.stars import STARS_LESSON, award
 
 router = APIRouter(tags=["quiz"])
 
@@ -149,6 +154,35 @@ def list_lesson_questions(
 
 
 # --- Просмотр урока и прохождение квиза (любой авторизованный / ученик) ---
+def _course_of(db: Session, lesson: Lesson) -> Course:
+    module = db.get(Module, lesson.module_id)
+    level = db.get(Level, module.level_id)
+    return db.get(Course, level.course_id)
+
+
+def _neighbours(course: Course, lesson_id: int) -> tuple[int | None, int | None]:
+    ordered = [
+        les.id
+        for level in sorted(course.levels, key=lambda lv: lv.order_index)
+        for les in ordered_level_lessons(level)
+    ]
+    i = ordered.index(lesson_id)
+    prev_id = ordered[i - 1] if i > 0 else None
+    next_id = ordered[i + 1] if i + 1 < len(ordered) else None
+    return prev_id, next_id
+
+
+def _lesson_questions(db: Session, lesson_id: int) -> list[LessonQuestion]:
+    return list(
+        db.scalars(
+            select(LessonQuestion)
+            .where(LessonQuestion.lesson_id == lesson_id)
+            .order_by(LessonQuestion.order_index, LessonQuestion.id)
+        )
+    )
+
+
+# --- Просмотр урока и прохождение квиза (любой авторизованный / ученик) ---
 @router.get("/lessons/{lesson_id}", response_model=LessonDetailOut)
 def get_lesson(
     lesson_id: int,
@@ -156,11 +190,9 @@ def get_lesson(
     db: Session = Depends(get_db),
 ) -> LessonDetailOut:
     lesson = _get_or_404(db, Lesson, lesson_id, "Урок")
-    lesson_questions = db.scalars(
-        select(LessonQuestion)
-        .where(LessonQuestion.lesson_id == lesson_id)
-        .order_by(LessonQuestion.order_index)
-    ).all()
+    ensure_lesson_open(db, user, lesson)
+    course = _course_of(db, lesson)
+    lesson_questions = _lesson_questions(db, lesson_id)
     questions = [
         QuestionPublicOut(
             id=lq.question.id,
@@ -176,16 +208,30 @@ def get_lesson(
         prog = quiz_service.get_or_create_progress(db, user.id, lesson_id)
         if prog.status == ProgressStatus.not_started:
             prog.status = ProgressStatus.in_progress
+        # урок без квиза засчитывается при открытии
+        if not lesson_questions and prog.status != ProgressStatus.completed:
+            prog.status = ProgressStatus.completed
+            prog.completed_at = datetime.now(timezone.utc)
+            award(db, user.id, StarReason.lesson, lesson_id, STARS_LESSON)
         db.commit()
         progress = ProgressOut(status=prog.status, quiz_score=prog.quiz_score)
 
+    prev_id, next_id = _neighbours(course, lesson_id)
+    next_locked = bool(next_id and lesson_lock_map(db, user, course).get(next_id, True))
     return LessonDetailOut(
         id=lesson.id,
         module_id=lesson.module_id,
+        course_id=course.id,
+        course_title=course.title,
+        language=course.language.value,
         title=lesson.title,
         content_md=lesson.content_md,
         questions=questions,
         progress=progress,
+        prev_lesson_id=prev_id,
+        next_lesson_id=next_id,
+        next_locked=next_locked,
+        pass_threshold=quiz_service.LESSON_QUIZ_PASS,
     )
 
 
@@ -196,12 +242,37 @@ def submit_quiz(
     student: User = Depends(require_role(UserRole.student)),
     db: Session = Depends(get_db),
 ) -> QuizResultOut:
-    _get_or_404(db, Lesson, lesson_id, "Урок")
+    lesson = _get_or_404(db, Lesson, lesson_id, "Урок")
+    ensure_lesson_open(db, student, lesson)
     answers = {item.question_id: item.answer for item in payload.answers}
+    lesson_questions = _lesson_questions(db, lesson_id)
+    if not lesson_questions:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "В этом уроке нет мини-квиза")
+    unanswered = [
+        lq.question.id
+        for lq in lesson_questions
+        if not quiz_service.is_answered(lq.question, answers.get(lq.question.id))
+    ]
+    if unanswered:
+        raise HTTPException(
+            422,
+            "Ответьте на все вопросы мини-квиза, прежде чем отправлять",
+        )
+
+    stars_before = db.scalar(
+        select(func.count()).select_from(StarEvent).where(
+            StarEvent.student_id == student.id,
+            StarEvent.reason == StarReason.lesson,
+            StarEvent.ref_id == lesson_id,
+        )
+    )
     score, passed, prog_status, graded = quiz_service.grade_quiz(
         db, student.id, lesson_id, answers
     )
     db.commit()
+    stars_awarded = STARS_LESSON if (passed and not stars_before) else 0
+    course = _course_of(db, lesson)
+    _, next_id = _neighbours(course, lesson_id)
     results = [
         QuizResultItem(
             question_id=question.id,
@@ -211,4 +282,14 @@ def submit_quiz(
         )
         for question, is_correct in graded
     ]
-    return QuizResultOut(score=score, passed=passed, status=prog_status, results=results)
+    return QuizResultOut(
+        score=score,
+        passed=passed,
+        status=prog_status,
+        correct_count=sum(1 for _, ok in graded if ok),
+        total=len(graded),
+        pass_threshold=quiz_service.LESSON_QUIZ_PASS,
+        stars_awarded=stars_awarded,
+        next_lesson_id=next_id,
+        results=results,
+    )

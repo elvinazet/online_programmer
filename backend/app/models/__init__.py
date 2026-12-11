@@ -13,8 +13,23 @@ from app.models.exam import (
     ExamTheoryConfig,
     StudentLevelAccess,
 )
+from app.models.gamification import (
+    PlacementResult,
+    PlacementTier,
+    StarEvent,
+    StarReason,
+)
 from app.models.group import Group, GroupMember
-from app.models.problem import Problem, ProblemSource, ProblemTag, ProblemTest
+from app.models.problem import (
+    CollectionDifficulty,
+    CollectionProblem,
+    CollectionTopic,
+    Problem,
+    ProblemCollection,
+    ProblemSource,
+    ProblemTag,
+    ProblemTest,
+)
 from app.models.quiz import (
     LessonProgress,
     LessonQuestion,
@@ -80,4 +95,12 @@ __all__ = [
     "StudentLevelAccess",
     "Assignment",
     "AssignmentType",
+    "StarEvent",
+    "StarReason",
+    "PlacementResult",
+    "PlacementTier",
+    "ProblemCollection",
+    "CollectionProblem",
+    "CollectionTopic",
+    "CollectionDifficulty",
 ]

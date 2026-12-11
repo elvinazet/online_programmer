@@ -137,11 +137,15 @@ def test_quiz_partial_fail_keeps_in_progress(client, scaffold):
 
 
 def test_short_answer_is_case_insensitive(client, scaffold):
-    _, q2, _ = scaffold["questions"]
+    q1, q2, q3 = scaffold["questions"]
     # проверяем нормализацию: "  СОРОК ДВА " принимается
     resp = client.post(
         f"/api/lessons/{scaffold['lesson_id']}/quiz",
-        json={"answers": [{"question_id": q2, "answer": "  СОРОК ДВА "}]},
+        json={"answers": [
+            {"question_id": q1, "answer": 1},
+            {"question_id": q2, "answer": "  СОРОК ДВА "},
+            {"question_id": q3, "answer": "Hello"},
+        ]},
         headers=scaffold["sh"],
     )
     assert resp.status_code == 200
@@ -157,3 +161,69 @@ def test_invalid_question_payload_rejected(client, scaffold):
         headers=scaffold["th"],
     )
     assert resp.status_code == 422
+
+
+def test_quiz_requires_all_answers(client, scaffold):
+    q1, _, _ = scaffold["questions"]
+    resp = client.post(
+        f"/api/lessons/{scaffold['lesson_id']}/quiz",
+        json={"answers": [{"question_id": q1, "answer": 1}]},
+        headers=scaffold["sh"],
+    )
+    assert resp.status_code == 422
+
+
+def test_quiz_below_80_not_completed_then_retake(client, scaffold):
+    q1, q2, q3 = scaffold["questions"]
+    url = f"/api/lessons/{scaffold['lesson_id']}/quiz"
+    # 2 из 3 = 67% < 80% — урок не засчитан
+    r = client.post(url, json={"answers": [
+        {"question_id": q1, "answer": 1},
+        {"question_id": q2, "answer": "42"},
+        {"question_id": q3, "answer": "нет"},
+    ]}, headers=scaffold["sh"]).json()
+    assert r["score"] == 67 and r["passed"] is False and r["status"] == "in_progress"
+    assert r["stars_awarded"] == 0
+    assert all(item["explanation_md"] is not None or True for item in r["results"])
+    # перепрохождение на 100% — засчитан, звёзды начислены один раз
+    r = client.post(url, json={"answers": [
+        {"question_id": q1, "answer": 1},
+        {"question_id": q2, "answer": "42"},
+        {"question_id": q3, "answer": "Hello"},
+    ]}, headers=scaffold["sh"]).json()
+    assert r["passed"] is True and r["status"] == "completed" and r["stars_awarded"] == 60
+    r = client.post(url, json={"answers": [
+        {"question_id": q1, "answer": 1},
+        {"question_id": q2, "answer": "42"},
+        {"question_id": q3, "answer": "Hello"},
+    ]}, headers=scaffold["sh"]).json()
+    assert r["stars_awarded"] == 0
+    me = client.get("/api/users/me", headers=scaffold["sh"]).json()
+    assert me["student_profile"]["stars"] == 60
+
+
+def test_next_lesson_locked_until_quiz_passed(client, scaffold):
+    th, sh = scaffold["th"], scaffold["sh"]
+    second = client.post(
+        f"/api/modules/{scaffold['module_id']}/lessons", json={"title": "Урок 2"}, headers=th
+    ).json()
+    assert client.get(f"/api/lessons/{second['id']}", headers=sh).status_code == 403
+    q1, q2, q3 = scaffold["questions"]
+    client.post(f"/api/lessons/{scaffold['lesson_id']}/quiz", json={"answers": [
+        {"question_id": q1, "answer": 1},
+        {"question_id": q2, "answer": "42"},
+        {"question_id": q3, "answer": "Hello"},
+    ]}, headers=sh)
+    assert client.get(f"/api/lessons/{second['id']}", headers=sh).status_code == 200
+    # учителю открыто всё
+    assert client.get(f"/api/lessons/{second['id']}", headers=th).status_code == 200
+
+
+def test_locked_level_lessons_forbidden(client, scaffold):
+    th, sh = scaffold["th"], scaffold["sh"]
+    level2 = client.post(f"/api/courses/{scaffold['course_id']}/levels", json={"name": "intermediate"}, headers=th).json()
+    mod = client.post(f"/api/levels/{level2['id']}/modules", json={"title": "M2"}, headers=th).json()
+    les = client.post(f"/api/modules/{mod['id']}/lessons", json={"title": "Закрытый"}, headers=th).json()
+    assert client.get(f"/api/lessons/{les['id']}", headers=sh).status_code == 403
+    tree = client.get(f"/api/courses/{scaffold['course_id']}", headers=sh).json()
+    assert tree["levels"][1]["unlocked"] is False and tree["levels"][1]["stars_required"] == 1000

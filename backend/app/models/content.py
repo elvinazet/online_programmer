@@ -4,7 +4,7 @@ import enum
 from sqlalchemy import Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.base import BigInt, Base, TimestampMixin
+from app.db.base import BigInt, Base, JsonB, TimestampMixin
 
 
 class CourseLanguage(str, enum.Enum):
@@ -27,6 +27,9 @@ class Course(Base, TimestampMixin):
         Enum(CourseLanguage, name="course_language"), nullable=False
     )
     description: Mapped[str | None] = mapped_column(Text)
+    # что ученик изучит (список строк) и чем это ему поможет
+    learn_points: Mapped[list | None] = mapped_column(JsonB)
+    benefits: Mapped[str | None] = mapped_column(Text)
 
     levels: Mapped[list["Level"]] = relationship(
         back_populates="course",

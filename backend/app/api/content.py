@@ -6,7 +6,10 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_current_user, require_role
 from app.db.session import get_db
 from app.models.content import Course, Lesson, Level, Module
-from app.models.quiz import LessonProgress
+from app.models.gamification import PlacementResult
+from app.models.quiz import LessonProgress, ProgressStatus
+from app.services.access import level_access_map, lesson_lock_map, ordered_level_lessons
+from app.services.stars import get_stars
 from app.models.user import User, UserRole
 from app.schemas.content import (
     CourseCreate,
@@ -43,9 +46,35 @@ def _get_or_404(db: Session, model, obj_id: int, name: str):
 # --- Курсы ---
 @router.get("/courses", response_model=list[CourseOut])
 def list_courses(
-    _: User = Depends(get_current_user), db: Session = Depends(get_db)
-) -> list[Course]:
-    return list(db.scalars(select(Course).order_by(Course.id)))
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> list[CourseOut]:
+    courses = list(db.scalars(select(Course).order_by(Course.id)))
+    done: set[int] = set()
+    if user.role == UserRole.student:
+        done = set(
+            db.scalars(
+                select(LessonProgress.lesson_id).where(
+                    LessonProgress.student_id == user.id,
+                    LessonProgress.status == ProgressStatus.completed,
+                )
+            )
+        )
+    out = []
+    for course in courses:
+        ids = [les.id for lv in course.levels for les in ordered_level_lessons(lv)]
+        out.append(
+            CourseOut(
+                id=course.id,
+                title=course.title,
+                language=course.language,
+                description=course.description,
+                learn_points=course.learn_points,
+                benefits=course.benefits,
+                lessons_total=len(ids),
+                lessons_done=sum(1 for i in ids if i in done),
+            )
+        )
+    return out
 
 
 @router.post("/courses", response_model=CourseOut, status_code=status.HTTP_201_CREATED)
@@ -54,7 +83,13 @@ def create_course(
     _: User = Depends(require_role(UserRole.teacher)),
     db: Session = Depends(get_db),
 ) -> Course:
-    course = Course(title=payload.title, language=payload.language, description=payload.description)
+    course = Course(
+        title=payload.title,
+        language=payload.language,
+        description=payload.description,
+        learn_points=payload.learn_points,
+        benefits=payload.benefits,
+    )
     db.add(course)
     db.commit()
     db.refresh(course)
@@ -73,6 +108,10 @@ def update_course(
         course.title = payload.title
     if payload.description is not None:
         course.description = payload.description
+    if payload.learn_points is not None:
+        course.learn_points = payload.learn_points
+    if payload.benefits is not None:
+        course.benefits = payload.benefits
     db.commit()
     db.refresh(course)
     return course
@@ -86,20 +125,35 @@ def get_course_tree(
 ) -> CourseTreeOut:
     course = _get_or_404(db, Course, course_id, "Курс")
 
-    status_by_lesson: dict[int, object] = {}
+    progress_by_lesson: dict[int, tuple] = {}
+    stars = 0
+    tier = None
     if user.role == UserRole.student:
         rows = db.execute(
-            select(LessonProgress.lesson_id, LessonProgress.status).where(
+            select(LessonProgress.lesson_id, LessonProgress.status, LessonProgress.quiz_score).where(
                 LessonProgress.student_id == user.id
             )
         ).all()
-        status_by_lesson = {lesson_id: st for lesson_id, st in rows}
+        progress_by_lesson = {lesson_id: (st, score) for lesson_id, st, score in rows}
+        stars = get_stars(db, user.id)
+        placement = db.scalar(
+            select(PlacementResult).where(
+                PlacementResult.student_id == user.id,
+                PlacementResult.language == course.language,
+            )
+        )
+        tier = placement.tier.value if placement else None
 
+    access = level_access_map(db, user, course)
+    locks = lesson_lock_map(db, user, course)
     levels = [
         LevelNode(
             id=level.id,
             name=level.name,
             order_index=level.order_index,
+            unlocked=access[level.id].unlocked,
+            unlock_reason=access[level.id].reason,
+            stars_required=access[level.id].stars_required,
             modules=[
                 ModuleNode(
                     id=module.id,
@@ -110,21 +164,27 @@ def get_course_tree(
                             id=lesson.id,
                             title=lesson.title,
                             order_index=lesson.order_index,
-                            status=status_by_lesson.get(lesson.id),
+                            status=progress_by_lesson.get(lesson.id, (None, None))[0],
+                            quiz_score=progress_by_lesson.get(lesson.id, (None, None))[1],
+                            locked=locks.get(lesson.id, False),
                         )
-                        for lesson in module.lessons
+                        for lesson in sorted(module.lessons, key=lambda les: (les.order_index, les.id))
                     ],
                 )
-                for module in level.modules
+                for module in sorted(level.modules, key=lambda m: m.order_index)
             ],
         )
-        for level in course.levels
+        for level in sorted(course.levels, key=lambda lv: lv.order_index)
     ]
     return CourseTreeOut(
         id=course.id,
         title=course.title,
         language=course.language,
         description=course.description,
+        learn_points=course.learn_points,
+        benefits=course.benefits,
+        stars=stars,
+        placement_tier=tier,
         levels=levels,
     )
 

@@ -1,6 +1,6 @@
 """Эндпоинты задач: список/фильтр, деталь, авторские задачи и тесты."""
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, require_role
@@ -51,14 +51,31 @@ def _to_out(problem: Problem, solved: bool) -> ProblemOut:
 def list_problems(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    q: str | None = Query(None, max_length=100, description="поиск по названию"),
     tags: str | None = Query(None, description="теги через запятую (AND)"),
     min_rating: int | None = None,
     max_rating: int | None = None,
     solved: bool | None = None,
-    limit: int = Query(50, le=200),
-    offset: int = 0,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
 ) -> list[ProblemOut]:
     stmt = select(Problem)
+    if q and q.strip():
+        # экранируем спецсимволы LIKE, чтобы «%» и «_» искались буквально
+        raw = q.strip()
+
+        def pat(s: str) -> str:
+            return "%" + s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+        # lower() в Postgres понимает кириллицу; в SQLite (dev/тесты) — только ASCII,
+        # поэтому дополнительно ищем исходное написание и с заглавной буквы.
+        stmt = stmt.where(
+            or_(
+                func.lower(Problem.title).like(pat(raw.lower()), escape="\\"),
+                Problem.title.like(pat(raw), escape="\\"),
+                Problem.title.like(pat(raw[:1].upper() + raw[1:]), escape="\\"),
+            )
+        )
     if min_rating is not None:
         stmt = stmt.where(Problem.rating >= min_rating)
     if max_rating is not None:

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.models.problem import Problem
 from app.models.submission import CfSyncState, SolvedSource, StudentSolvedProblem
+from app.services.stars import on_problem_solved
 from app.services.streak import bump_streak
 
 
@@ -50,6 +51,8 @@ def sync_user_solved(db: Session, client, student_id: int, handle: str) -> int:
                     solved_at=_utcnow(),
                 )
             )
+            db.flush()
+            on_problem_solved(db, student_id, problem.id)
             newly += 1
 
     if newly > 0:

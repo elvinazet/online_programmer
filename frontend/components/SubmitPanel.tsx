@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import type { Submission, SubmissionStatus } from "@/lib/types";
 
 import "./monacoLoader";
@@ -51,6 +52,7 @@ export default function SubmitPanel({
   attemptId?: number;
   onResult?: () => void;
 }) {
+  const { refresh } = useAuth();
   const [language, setLanguage] = useState<"python" | "cpp">("python");
   const [code, setCode] = useState(DEFAULT_CODE.python);
   const [submission, setSubmission] = useState<Submission | null>(null);
@@ -81,6 +83,7 @@ export default function SubmitPanel({
         setSubmission(result);
         tries += 1;
       }
+      if (result.status === "accepted") refresh(); // звёзды в шапке
       onResult?.();
     } catch (e: any) {
       setError(e.message);

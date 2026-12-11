@@ -5,6 +5,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.gamification import StarReason
 from app.models.quiz import (
     LessonProgress,
     LessonQuestion,
@@ -12,23 +13,38 @@ from app.models.quiz import (
     Question,
     QuestionType,
 )
+from app.services.stars import STARS_LESSON, award
 
-# Порог прохождения мини-квиза урока, %
-LESSON_QUIZ_PASS = 60
+# Порог прохождения мини-квиза урока, % (ниже — урок не засчитан, следующий закрыт)
+LESSON_QUIZ_PASS = 80
 
 
 def _norm_text(value: Any) -> str:
     return " ".join(str(value).strip().split()).lower()
 
 
+def is_answered(question: Question, answer: Any) -> bool:
+    """Ответ дан: выбран вариант / отмечен хотя бы один / введён непустой текст."""
+    if answer is None:
+        return False
+    if question.type == QuestionType.single_choice:
+        return isinstance(answer, int) and not isinstance(answer, bool)
+    if question.type == QuestionType.multiple_choice:
+        return isinstance(answer, list) and len(answer) > 0
+    return isinstance(answer, str) and answer.strip() != ""
+
+
 def grade_answer(question: Question, answer: Any) -> bool:
     correct = question.correct_answer or {}
     if question.type == QuestionType.single_choice:
-        return answer == correct.get("correct")
+        return isinstance(answer, int) and not isinstance(answer, bool) and answer == correct.get("correct")
     if question.type == QuestionType.multiple_choice:
-        if not isinstance(answer, list):
+        # защита от мусора во входе: только целые индексы, без повторов
+        if not isinstance(answer, list) or not all(
+            isinstance(a, int) and not isinstance(a, bool) for a in answer
+        ):
             return False
-        return sorted(answer) == sorted(correct.get("correct", []))
+        return len(set(answer)) == len(answer) and set(answer) == set(correct.get("correct", []))
     if question.type == QuestionType.short_answer:
         accepted = {_norm_text(a) for a in correct.get("accepted", [])}
         return _norm_text(answer) in accepted
@@ -83,6 +99,7 @@ def grade_quiz(
         progress.status = ProgressStatus.completed
         progress.completed_at = datetime.now(timezone.utc)
         progress.quiz_score = best
+        award(db, student_id, StarReason.lesson, lesson_id, STARS_LESSON)
     else:
         progress.status = ProgressStatus.in_progress
         progress.quiz_score = score
