@@ -135,3 +135,12 @@ def test_profile_update_and_url_validation(client, register_verify_login):
     assert bad.status_code == 422
     cleared = client.patch("/api/users/me", json={"last_name": ""}, headers=sh).json()
     assert cleared["last_name"] is None
+
+
+def test_completed_lessons_list(client, course3):
+    sh = course3["sh"]
+    assert client.get("/api/me/completed-lessons", headers=sh).json() == []
+    client.get(f"/api/lessons/{course3['lessons'][0]}", headers=sh)
+    rows = client.get("/api/me/completed-lessons", headers=sh).json()
+    assert [r["lesson_id"] for r in rows] == [course3["lessons"][0]]
+    assert all(r["course_id"] for r in client.get("/api/me/level-access", headers=sh).json())

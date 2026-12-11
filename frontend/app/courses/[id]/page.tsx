@@ -164,7 +164,7 @@ function LevelBlock({
   const starPct = level.stars_required ? Math.min(100, Math.round((stars / level.stars_required) * 100)) : 100;
 
   return (
-    <section className={`card overflow-hidden ${level.unlocked ? "" : "opacity-95"}`}>
+    <section id={`level-${level.id}`} className={`card scroll-mt-24 overflow-hidden ${level.unlocked ? "" : "opacity-95"}`}>
       <header className="flex flex-wrap items-center gap-4 border-b-[2.5px] border-[var(--ink)] p-5" style={{ background: level.unlocked ? meta.color : "#e9e6f3" }}>
         <span className="grid h-14 w-14 -rotate-6 place-items-center rounded-2xl border-[2.5px] border-[var(--ink)] bg-white font-display text-2xl font-black shadow-[3px_3px_0_var(--ink)]">
           {level.unlocked ? index : <Icon name="lock" className="h-7 w-7" />}

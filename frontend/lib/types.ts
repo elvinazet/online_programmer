@@ -186,6 +186,7 @@ export interface TimelinePoint {
 export interface LevelAccess {
   level_id: number;
   level_name: string;
+  course_id: number;
   course_title: string;
   unlocked: boolean;
   exam_passed: boolean;
@@ -377,4 +378,14 @@ export interface ProblemCollection {
 
 export interface ProblemCollectionDetail extends ProblemCollection {
   problems: Problem[];
+}
+
+export interface CompletedLesson {
+  lesson_id: number;
+  lesson_title: string;
+  course_id: number;
+  course_title: string;
+  level_name: string;
+  quiz_score?: number | null;
+  completed_at?: string | null;
 }

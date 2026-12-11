@@ -41,7 +41,7 @@ export default function Landing() {
       <section className="relative grid grid-cols-1 items-center gap-6 lg:grid-cols-[1.05fr_.95fr]">
         <div className="relative">
           <p className="eyebrow">Онлайн-школа программирования</p>
-          <h1 className="mt-3 text-4xl font-black leading-[1.02] tracking-tight sm:text-5xl">
+          <h1 className="mt-3 text-4xl font-black leading-[1.32] tracking-tight sm:text-5xl sm:leading-[1.32]">
             Пиши код, решай задачи,{" "}
             <span className="hl">расти по уровням</span>
           </h1>

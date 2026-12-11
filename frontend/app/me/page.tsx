@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import Avatar, { displayName } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
+import ProgressTiles from "@/components/ProgressTiles";
 import { StarCounter, StarIcon } from "@/components/Star";
 import { useToast } from "@/components/Toast";
 import { PageLoader } from "@/components/ui";
@@ -159,12 +160,16 @@ export default function ProfilePage() {
             </div>
           </section>
 
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Tile icon="puzzle" value={stats?.solved_total ?? 0} label="решено задач" color="var(--sky)" />
-            <Tile icon="book" value={stats?.lessons_completed ?? 0} label="пройдено уроков" color="var(--accent)" />
-            <Tile icon="unlock" value={levels.filter((l) => l.unlocked).length} label="открыто уровней" color="var(--orange)" />
-            <Tile icon="trophy" value={stats?.exams_passed ?? 0} label="сдано экзаменов" color="var(--pink)" />
-          </div>
+          <ProgressTiles
+            counts={{
+              problems: stats?.solved_total ?? 0,
+              lessons: stats?.lessons_completed ?? 0,
+              levels: levels.filter((l) => l.unlocked).length,
+              exams: stats?.exams_passed ?? 0,
+            }}
+            levels={levels}
+            history={history}
+          />
 
           <section className="card p-5">
             <h2 className="section-title mb-3">Решено задач по дням</h2>
@@ -242,18 +247,6 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <span className="label">{label}</span>
       {children}
     </label>
-  );
-}
-
-function Tile({ icon, value, label, color }: { icon: "puzzle" | "book" | "unlock" | "trophy"; value: number; label: string; color: string }) {
-  return (
-    <div className="card p-4 text-center">
-      <span className="mx-auto mb-2 grid h-11 w-11 place-items-center rounded-xl border-2 border-[var(--ink)]" style={{ background: color }}>
-        <Icon name={icon} className="h-6 w-6" />
-      </span>
-      <div className="font-display text-2xl font-black">{value}</div>
-      <div className="muted text-sm font-bold">{label}</div>
-    </div>
   );
 }
 

@@ -42,7 +42,7 @@ export default function Home() {
         <div className="grid items-center gap-6 md:grid-cols-[1.4fr_1fr]">
           <div>
             <p className="eyebrow">С возвращением</p>
-            <h1 className="mt-2 font-display text-3xl font-black leading-tight sm:text-4xl">
+            <h1 className="mt-2 font-display text-3xl font-black leading-[1.32] sm:text-4xl sm:leading-[1.32]">
               Привет, <span className="hl">{user.first_name || displayName(user)}</span>!
             </h1>
             <p className="muted mt-3 max-w-xl text-lg">

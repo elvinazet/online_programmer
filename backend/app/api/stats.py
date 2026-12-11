@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import require_role
 from app.db.session import get_db
-from app.models.content import Course, Level
+from app.models.content import Course, Lesson, Level, Module
 from app.models.exam import ExamAttempt, StudentLevelAccess
 from app.models.quiz import LessonProgress, ProgressStatus
 from app.services.access import level_access_map
@@ -22,6 +22,7 @@ router = APIRouter(tags=["stats"])
 class LevelAccessOut(BaseModel):
     level_id: int
     level_name: str
+    course_id: int
     course_title: str
     unlocked: bool
     exam_passed: bool
@@ -110,6 +111,7 @@ def my_level_access(
                 LevelAccessOut(
                     level_id=level.id,
                     level_name=level.name.value,
+                    course_id=course.id,
                     course_title=course.title,
                     unlocked=info.unlocked,
                     exam_passed=info.reason == "exam",
@@ -118,3 +120,42 @@ def my_level_access(
                 )
             )
     return out
+
+
+class CompletedLessonOut(BaseModel):
+    lesson_id: int
+    lesson_title: str
+    course_id: int
+    course_title: str
+    level_name: str
+    quiz_score: int | None = None
+    completed_at: str | None = None
+
+
+@router.get("/me/completed-lessons", response_model=list[CompletedLessonOut])
+def my_completed_lessons(
+    student: User = Depends(require_role(UserRole.student)),
+    db: Session = Depends(get_db),
+) -> list[CompletedLessonOut]:
+    """Пройденные уроки — чтобы из профиля можно было вернуться к любому из них."""
+    rows = db.execute(
+        select(LessonProgress, Lesson, Level, Course)
+        .join(Lesson, Lesson.id == LessonProgress.lesson_id)
+        .join(Module, Module.id == Lesson.module_id)
+        .join(Level, Level.id == Module.level_id)
+        .join(Course, Course.id == Level.course_id)
+        .where(LessonProgress.student_id == student.id, LessonProgress.status == ProgressStatus.completed)
+        .order_by(Course.id, Level.order_index, Module.order_index, Lesson.order_index)
+    ).all()
+    return [
+        CompletedLessonOut(
+            lesson_id=lesson.id,
+            lesson_title=lesson.title,
+            course_id=course.id,
+            course_title=course.title,
+            level_name=level.name.value,
+            quiz_score=prog.quiz_score,
+            completed_at=prog.completed_at.isoformat() if prog.completed_at else None,
+        )
+        for prog, lesson, level, course in rows
+    ]
