@@ -251,15 +251,29 @@ function LessonRow({ lesson, current, isStudent, levelLocked }: { lesson: Lesson
     </div>
   );
 
+  // кружок — часть ссылки: клик по нему тоже открывает урок
+  const circle = (
+    <span
+      className={`absolute -left-[17px] top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full border-[2.5px] border-[var(--ink)] transition-transform ${
+        current ? "animate-pulse" : ""
+      } ${lesson.locked ? "" : "group-hover:scale-110"}`}
+      style={{ background: node.bg }}
+      aria-hidden
+    >
+      {node.content}
+    </span>
+  );
+
   return (
     <li className="relative py-1.5">
-      <span
-        className={`absolute -left-[17px] top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full border-[2.5px] border-[var(--ink)] ${current ? "animate-pulse" : ""}`}
-        style={{ background: node.bg }}
-      >
-        {node.content}
-      </span>
-      {lesson.locked ? body : <Link href={`/lessons/${lesson.id}`}>{body}</Link>}
+      {lesson.locked ? (
+        <div title="Урок пока закрыт">{circle}{body}</div>
+      ) : (
+        <Link href={`/lessons/${lesson.id}`} className="group block" aria-label={`Открыть урок «${lesson.title}»`}>
+          {circle}
+          {body}
+        </Link>
+      )}
     </li>
   );
 }
