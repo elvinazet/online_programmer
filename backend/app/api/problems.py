@@ -141,7 +141,7 @@ def create_authored_problem(
         memory_limit_mb=payload.memory_limit_mb,
         created_by=teacher.id,
     )
-    for tag in payload.tags:
+    for tag in dict.fromkeys(t.strip()[:64] for t in payload.tags if t.strip()):
         problem.tags.append(ProblemTag(tag=tag))
     db.add(problem)
     db.commit()
@@ -153,12 +153,14 @@ def create_authored_problem(
 def add_problem_test(
     problem_id: int,
     payload: ProblemTestCreate,
-    _: User = Depends(require_role(UserRole.teacher)),
+    teacher: User = Depends(require_role(UserRole.teacher)),
     db: Session = Depends(get_db),
 ) -> MessageResponse:
     problem = db.get(Problem, problem_id)
     if problem is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Задача не найдена")
+    if problem.created_by != teacher.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Тесты может добавлять только автор задачи")
     order = db.scalar(
         select(func.max(ProblemTest.order_index)).where(ProblemTest.problem_id == problem_id)
     )

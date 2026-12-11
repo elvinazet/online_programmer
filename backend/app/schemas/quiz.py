@@ -1,19 +1,21 @@
 """Схемы вопросов, мини-квиза и прогресса."""
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.exam import _small_answer
 
 from app.models.quiz import ProgressStatus, QuestionType
 
 
 class QuestionCreate(BaseModel):
     type: QuestionType
-    prompt_md: str
-    options: list[str] | None = None
+    prompt_md: str = Field(min_length=1, max_length=10_000)
+    options: list[str] | None = Field(None, max_length=20)
     # эталон: {"correct": 1} | {"correct": [0,2]} | {"accepted": ["42"]}
     correct_answer: dict
-    explanation_md: str | None = None
-    difficulty: int | None = None
+    explanation_md: str | None = Field(None, max_length=10_000)
+    difficulty: int | None = Field(None, ge=1, le=10)
 
 
 class QuestionOut(BaseModel):
@@ -72,9 +74,11 @@ class QuizAnswer(BaseModel):
     question_id: int
     answer: Any
 
+    _check = field_validator("answer")(classmethod(lambda cls, v: _small_answer(v)))
+
 
 class QuizSubmitRequest(BaseModel):
-    answers: list[QuizAnswer]
+    answers: list[QuizAnswer] = Field(max_length=200)
 
 
 class QuizResultItem(BaseModel):

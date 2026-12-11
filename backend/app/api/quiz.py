@@ -25,6 +25,7 @@ from app.schemas.quiz import (
 )
 from app.services import quiz as quiz_service
 from app.services.access import ensure_lesson_open, lesson_lock_map, ordered_level_lessons
+from app.services.ownership import course_of_lesson, course_of_module, ensure_course_owner
 from app.services.stars import STARS_LESSON, award
 
 router = APIRouter(tags=["quiz"])
@@ -67,10 +68,11 @@ def _get_or_404(db: Session, model, obj_id: int, name: str):
 def create_question(
     module_id: int,
     payload: QuestionCreate,
-    _: User = Depends(require_role(UserRole.teacher)),
+    teacher: User = Depends(require_role(UserRole.teacher)),
     db: Session = Depends(get_db),
 ) -> Question:
     _get_or_404(db, Module, module_id, "Модуль")
+    ensure_course_owner(course_of_module(db, module_id), teacher)
     _validate_correct_answer(payload)
     question = Question(
         module_id=module_id,
@@ -90,10 +92,12 @@ def create_question(
 @router.get("/modules/{module_id}/questions", response_model=list[QuestionOut])
 def list_module_questions(
     module_id: int,
-    _: User = Depends(require_role(UserRole.teacher)),
+    teacher: User = Depends(require_role(UserRole.teacher)),
     db: Session = Depends(get_db),
 ) -> list[Question]:
     _get_or_404(db, Module, module_id, "Модуль")
+    # правильные ответы видит только автор курса
+    ensure_course_owner(course_of_module(db, module_id), teacher)
     return list(
         db.scalars(select(Question).where(Question.module_id == module_id).order_by(Question.id))
     )
@@ -104,10 +108,11 @@ def list_module_questions(
 def attach_question(
     lesson_id: int,
     payload: AttachQuestionRequest,
-    _: User = Depends(require_role(UserRole.teacher)),
+    teacher: User = Depends(require_role(UserRole.teacher)),
     db: Session = Depends(get_db),
 ) -> MessageResponse:
     lesson = _get_or_404(db, Lesson, lesson_id, "Урок")
+    ensure_course_owner(course_of_module(db, lesson.module_id), teacher)
     question = _get_or_404(db, Question, payload.question_id, "Вопрос")
     if question.module_id != lesson.module_id:
         raise HTTPException(
@@ -141,10 +146,11 @@ def attach_question(
 @router.get("/lessons/{lesson_id}/questions", response_model=list[QuestionOut])
 def list_lesson_questions(
     lesson_id: int,
-    _: User = Depends(require_role(UserRole.teacher)),
+    teacher: User = Depends(require_role(UserRole.teacher)),
     db: Session = Depends(get_db),
 ) -> list[Question]:
     _get_or_404(db, Lesson, lesson_id, "Урок")
+    ensure_course_owner(course_of_lesson(db, lesson_id), teacher)
     lesson_questions = db.scalars(
         select(LessonQuestion)
         .where(LessonQuestion.lesson_id == lesson_id)
@@ -212,7 +218,7 @@ def get_lesson(
         if not lesson_questions and prog.status != ProgressStatus.completed:
             prog.status = ProgressStatus.completed
             prog.completed_at = datetime.now(timezone.utc)
-            award(db, user.id, StarReason.lesson, lesson_id, STARS_LESSON)
+            # звёзд не даём: иначе пустые уроки становятся фермой звёзд
         db.commit()
         progress = ProgressOut(status=prog.status, quiz_score=prog.quiz_score)
 

@@ -2,7 +2,7 @@
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -46,7 +46,7 @@ class PlacementTestOut(BaseModel):
 
 
 class PlacementSubmit(BaseModel):
-    answers: dict[int, Any]
+    answers: dict[int, Any] = Field(max_length=100)
 
 
 class PlacementResultItem(BaseModel):

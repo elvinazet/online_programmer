@@ -28,6 +28,10 @@ def attempt_analysis(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Попытка не найдена")
     if user.role == UserRole.student and attempt.student_id != user.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Нет доступа")
+    if user.role == UserRole.teacher:
+        exam = db.get(Exam, attempt.exam_id)
+        if exam is None or exam.created_by != user.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Попытка не найдена")
     if attempt.status == AttemptStatus.in_progress:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Экзамен ещё не завершён")
     return analysis_service.attempt_analysis(db, attempt)

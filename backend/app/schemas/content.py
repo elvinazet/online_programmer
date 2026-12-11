@@ -27,7 +27,7 @@ class LevelCreate(BaseModel):
 
 
 class ModuleCreate(BaseModel):
-    title: str
+    title: str = Field(min_length=1, max_length=255)
     order_index: int | None = None
 
 
@@ -38,8 +38,8 @@ class LessonCreate(BaseModel):
 
 
 class LessonUpdate(BaseModel):
-    title: str | None = None
-    content_md: str | None = None
+    title: str | None = Field(None, min_length=1, max_length=255)
+    content_md: str | None = Field(None, max_length=200_000)
     order_index: int | None = None
 
 
@@ -55,6 +55,7 @@ class CourseOut(BaseModel):
     benefits: str | None = None
     lessons_total: int = 0
     lessons_done: int = 0
+    created_by: int | None = None
 
 
 class LevelOut(BaseModel):

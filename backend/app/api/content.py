@@ -9,6 +9,7 @@ from app.models.content import Course, Lesson, Level, Module
 from app.models.gamification import PlacementResult
 from app.models.quiz import LessonProgress, ProgressStatus
 from app.services.access import level_access_map, lesson_lock_map, ordered_level_lessons
+from app.services.ownership import course_of_level, course_of_module, ensure_course_owner
 from app.services.stars import get_stars
 from app.models.user import User, UserRole
 from app.schemas.content import (
@@ -70,6 +71,7 @@ def list_courses(
                 description=course.description,
                 learn_points=course.learn_points,
                 benefits=course.benefits,
+                created_by=course.created_by,
                 lessons_total=len(ids),
                 lessons_done=sum(1 for i in ids if i in done),
             )
@@ -80,10 +82,11 @@ def list_courses(
 @router.post("/courses", response_model=CourseOut, status_code=status.HTTP_201_CREATED)
 def create_course(
     payload: CourseCreate,
-    _: User = Depends(require_role(UserRole.teacher)),
+    teacher: User = Depends(require_role(UserRole.teacher)),
     db: Session = Depends(get_db),
 ) -> Course:
     course = Course(
+        created_by=teacher.id,
         title=payload.title,
         language=payload.language,
         description=payload.description,
@@ -100,10 +103,11 @@ def create_course(
 def update_course(
     course_id: int,
     payload: CourseUpdate,
-    _: User = Depends(require_role(UserRole.teacher)),
+    teacher: User = Depends(require_role(UserRole.teacher)),
     db: Session = Depends(get_db),
 ) -> Course:
     course = _get_or_404(db, Course, course_id, "Курс")
+    ensure_course_owner(course, teacher)
     if payload.title is not None:
         course.title = payload.title
     if payload.description is not None:
@@ -196,10 +200,10 @@ def get_course_tree(
 def create_level(
     course_id: int,
     payload: LevelCreate,
-    _: User = Depends(require_role(UserRole.teacher)),
+    teacher: User = Depends(require_role(UserRole.teacher)),
     db: Session = Depends(get_db),
 ) -> Level:
-    _get_or_404(db, Course, course_id, "Курс")
+    ensure_course_owner(_get_or_404(db, Course, course_id, "Курс"), teacher)
     order = (
         payload.order_index
         if payload.order_index is not None
@@ -218,10 +222,11 @@ def create_level(
 def create_module(
     level_id: int,
     payload: ModuleCreate,
-    _: User = Depends(require_role(UserRole.teacher)),
+    teacher: User = Depends(require_role(UserRole.teacher)),
     db: Session = Depends(get_db),
 ) -> Module:
     _get_or_404(db, Level, level_id, "Уровень")
+    ensure_course_owner(course_of_level(db, level_id), teacher)
     order = (
         payload.order_index
         if payload.order_index is not None
@@ -244,6 +249,7 @@ def create_lesson(
     db: Session = Depends(get_db),
 ) -> Lesson:
     _get_or_404(db, Module, module_id, "Модуль")
+    ensure_course_owner(course_of_module(db, module_id), teacher)
     order = (
         payload.order_index
         if payload.order_index is not None
@@ -266,10 +272,11 @@ def create_lesson(
 def update_lesson(
     lesson_id: int,
     payload: LessonUpdate,
-    _: User = Depends(require_role(UserRole.teacher)),
+    teacher: User = Depends(require_role(UserRole.teacher)),
     db: Session = Depends(get_db),
 ) -> Lesson:
     lesson = _get_or_404(db, Lesson, lesson_id, "Урок")
+    ensure_course_owner(course_of_module(db, lesson.module_id), teacher)
     if payload.title is not None:
         lesson.title = payload.title
     if payload.content_md is not None:

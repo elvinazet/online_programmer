@@ -2,8 +2,18 @@
 reset, а также RBAC и группы."""
 from sqlalchemy import select
 
-from app.models.token import EmailVerificationToken, PasswordResetToken
+from app.models.token import PasswordResetToken
 from app.models.user import User
+
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _bind_box(mailbox):
+    _BOX.clear()
+    _BOX.update(mailbox)
+    yield
 
 
 def _register(client, email, password, role="student", **extra):
@@ -14,10 +24,10 @@ def _register(client, email, password, role="student", **extra):
 
 
 def _verify_token(db, email):
-    user = db.scalar(select(User).where(User.email == email))
-    return db.scalar(
-        select(EmailVerificationToken).where(EmailVerificationToken.user_id == user.id)
-    ).token
+    return _BOX["verify"][email][-1]
+
+
+_BOX: dict = {}
 
 
 def _register_verify_login(client, db, email, password, role="student", **extra):
@@ -71,10 +81,11 @@ def test_password_reset(client, db):
         "/api/auth/forgot-password", json={"email": "reset@example.com"}
     ).status_code == 200
 
+    reset_token = _BOX["reset"]["reset@example.com"][-1]
+    # в БД токен хранится только хэшем
     user = db.scalar(select(User).where(User.email == "reset@example.com"))
-    reset_token = db.scalar(
-        select(PasswordResetToken).where(PasswordResetToken.user_id == user.id)
-    ).token
+    stored = db.scalar(select(PasswordResetToken).where(PasswordResetToken.user_id == user.id)).token
+    assert stored != reset_token and len(stored) == 64
     assert client.post(
         "/api/auth/reset-password",
         json={"token": reset_token, "new_password": "newpassword2"},

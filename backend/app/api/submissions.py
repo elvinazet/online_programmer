@@ -10,6 +10,8 @@ from app.models.submission import Submission, SubmissionStatus
 from app.models.user import User, UserRole
 from app.schemas.submission import SubmissionCreate, SubmissionOut
 from app.services.judge.dispatch import dispatch_judge
+from app.services.ownership import teacher_has_student
+from app.services.rate_limit_user import check_user_rate
 
 router = APIRouter(tags=["submissions"])
 
@@ -28,6 +30,7 @@ def create_submission(
     problem = db.get(Problem, problem_id)
     if problem is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Задача не найдена")
+    check_user_rate(student.id, "submit", 30, 60)
 
     submission = Submission(
         student_id=student.id,
@@ -56,6 +59,8 @@ def get_submission(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Сабмит не найден")
     if user.role == UserRole.student and submission.student_id != user.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Нет доступа")
+    if user.role == UserRole.teacher and not teacher_has_student(db, user.id, submission.student_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Сабмит не найден")
     return submission
 
 

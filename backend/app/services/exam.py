@@ -38,7 +38,7 @@ def grade_attempt_question(question: Question, options_order, student_answer) ->
     if student_answer is None:
         return False
     if question.type == QuestionType.single_choice:
-        if not isinstance(student_answer, int):
+        if not isinstance(student_answer, int) or isinstance(student_answer, bool):
             return False
         if options_order:
             if not 0 <= student_answer < len(options_order):
@@ -48,13 +48,17 @@ def grade_attempt_question(question: Question, options_order, student_answer) ->
             original = student_answer
         return original == (question.correct_answer or {}).get("correct")
     if question.type == QuestionType.multiple_choice:
-        if not isinstance(student_answer, list):
+        if not isinstance(student_answer, list) or not student_answer:
             return False
-        try:
-            originals = sorted(options_order[d] if options_order else d for d in student_answer)
-        except (IndexError, TypeError):
-            return False
-        return originals == sorted((question.correct_answer or {}).get("correct", []))
+        n = len(options_order) if options_order else len(question.options or [])
+        picked = set()
+        for d in student_answer:
+            # отрицательные индексы, bool и повторы — это не ответ, а попытка обмануть проверку
+            if not isinstance(d, int) or isinstance(d, bool) or not 0 <= d < n or d in picked:
+                return False
+            picked.add(d)
+        originals = {options_order[d] if options_order else d for d in picked}
+        return originals == set((question.correct_answer or {}).get("correct", []))
     # short_answer / code_output — по тексту
     return grade_answer(question, student_answer)
 

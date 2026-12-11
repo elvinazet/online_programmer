@@ -81,12 +81,12 @@ def test_stars_unlock_next_level(client, db, course3):
     assert client.get(f"/api/lessons/{course3['lessons'][1]}", headers=sh).status_code == 200
 
 
-def test_lesson_without_quiz_completes_and_gives_stars_once(client, course3):
+def test_lesson_without_quiz_completes_without_stars(client, course3):
+    """Урок без квиза засчитывается, но звёзд не даёт — иначе пустые уроки стали бы фермой."""
     sh = course3["sh"]
     client.get(f"/api/lessons/{course3['lessons'][0]}", headers=sh)
-    client.get(f"/api/lessons/{course3['lessons'][0]}", headers=sh)
     stats = client.get("/api/me/stats", headers=sh).json()
-    assert stats["stars"] == 60 and stats["lessons_completed"] == 1
+    assert stats["stars"] == 0 and stats["lessons_completed"] == 1
 
 
 def test_problem_solve_stars_and_collection_bonus(client, db, register_verify_login):

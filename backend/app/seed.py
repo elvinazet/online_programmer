@@ -50,6 +50,7 @@ def _create_courses(db: Session, teacher_id: int):
             description=course_data["description"],
             learn_points=course_data["learn_points"],
             benefits=course_data["benefits"],
+            created_by=teacher_id,
         )
         db.add(course)
         db.flush()

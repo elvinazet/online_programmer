@@ -36,6 +36,7 @@ export interface Course {
   benefits?: string | null;
   lessons_total?: number;
   lessons_done?: number;
+  created_by?: number | null;
 }
 
 export interface LessonNode {

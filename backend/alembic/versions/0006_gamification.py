@@ -36,6 +36,16 @@ def upgrade() -> None:
     # курс: что изучим и чем поможет
     op.add_column("courses", sa.Column("learn_points", postgresql.JSONB()))
     op.add_column("courses", sa.Column("benefits", sa.Text()))
+    op.add_column(
+        "courses",
+        sa.Column("created_by", sa.BigInteger(), sa.ForeignKey("users.id", ondelete="SET NULL")),
+    )
+    # существующие курсы закрепляем за автором их уроков (если он есть)
+    op.execute(
+        "UPDATE courses SET created_by = (SELECT l.created_by FROM lessons l "
+        "JOIN modules m ON m.id = l.module_id JOIN levels lv ON lv.id = m.level_id "
+        "WHERE lv.course_id = courses.id AND l.created_by IS NOT NULL LIMIT 1)"
+    )
 
     # звёзды
     op.create_table(
@@ -114,6 +124,7 @@ def downgrade() -> None:
     op.drop_table("star_events")
     for name in ("collection_topic", "collection_difficulty", "placement_tier", "star_reason"):
         sa.Enum(name=name).drop(op.get_bind(), checkfirst=True)
+    op.drop_column("courses", "created_by")
     op.drop_column("courses", "benefits")
     op.drop_column("courses", "learn_points")
     op.drop_column("student_profiles", "stars")

@@ -28,7 +28,9 @@ from app.schemas.exam import (
 )
 from app.schemas.submission import SubmissionCreate, SubmissionOut
 from app.services import exam as exam_service
+from app.services.access import ensure_level_open
 from app.services.judge.dispatch import dispatch_judge
+from app.services.rate_limit_user import check_user_rate
 
 router = APIRouter(tags=["attempts"])
 
@@ -126,6 +128,9 @@ def start_attempt(
     exam = db.get(Exam, exam_id)
     if exam is None or not exam.is_published:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Экзамен не найден")
+    if exam.level_from_id:
+        # экзамен на переход сдают с того уровня, который уже открыт
+        ensure_level_open(db, student, exam.level_from_id)
     try:
         attempt = exam_service.start_attempt(db, exam, student.id)
     except exam_service.ExamError as exc:
@@ -146,6 +151,11 @@ def get_attempt(
         if attempt.student_id != user.id:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Нет доступа")
         exam_service.ensure_finalized_if_expired(db, attempt)
+    else:
+        # учитель видит попытки только по своим экзаменам
+        exam = db.get(Exam, attempt.exam_id)
+        if exam is None or exam.created_by != user.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Попытка не найдена")
     return _build_detail(db, attempt)
 
 
@@ -188,6 +198,7 @@ def attempt_submission(
     db: Session = Depends(get_db),
 ) -> Submission:
     attempt = _student_attempt(db, attempt_id, student)
+    check_user_rate(student.id, "submit", 30, 60)
     exam_service.ensure_finalized_if_expired(db, attempt)
     if attempt.status != AttemptStatus.in_progress:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Время вышло, попытка завершена")
@@ -236,6 +247,8 @@ def record_event(
     db: Session = Depends(get_db),
 ) -> MessageResponse:
     attempt = _student_attempt(db, attempt_id, student)
+    if attempt.status != AttemptStatus.in_progress:
+        return MessageResponse(message="Попытка уже завершена")
     db.add(AttemptEvent(attempt_id=attempt.id, type=payload.type))
     db.commit()
     return MessageResponse(message="Событие записано")

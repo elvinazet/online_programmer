@@ -1,14 +1,14 @@
 """Схемы сабмитов."""
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.submission import SubmissionLanguage, SubmissionStatus
 
 
 class SubmissionCreate(BaseModel):
     language: SubmissionLanguage
-    source_code: str
+    source_code: str = Field(min_length=1, max_length=100_000)
 
 
 class SubmissionOut(BaseModel):

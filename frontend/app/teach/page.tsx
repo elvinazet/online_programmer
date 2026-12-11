@@ -33,8 +33,10 @@ export default function TeachPage() {
   const [editContent, setEditContent] = useState("");
 
   const loadCourses = useCallback(async () => {
-    setCourses(await api.get<Course[]>("/courses"));
-  }, []);
+    // редактировать можно только свои курсы — сервер всё равно вернёт 403 на чужие
+    const all = await api.get<Course[]>("/courses");
+    setCourses(all.filter((c) => c.created_by === user?.id));
+  }, [user?.id]);
   const loadTree = useCallback(async (id: number) => {
     setTree(await api.get<CourseTree>(`/courses/${id}`));
   }, []);
@@ -114,7 +116,7 @@ export default function TeachPage() {
       <section className="card p-5">
         <label className="label">Курс для редактирования</label>
         <select value={selected} onChange={(e) => setSelected(e.target.value ? Number(e.target.value) : "")} className="select">
-          <option value="">— выберите —</option>
+          <option value="">{courses.length ? "— выберите —" : "— у вас пока нет своих курсов —"}</option>
           {courses.map((c) => <option key={c.id} value={c.id}>{c.title} ({c.language})</option>)}
         </select>
       </section>

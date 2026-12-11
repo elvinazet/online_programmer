@@ -30,6 +30,10 @@ class Course(Base, TimestampMixin):
     # что ученик изучит (список строк) и чем это ему поможет
     learn_points: Mapped[list | None] = mapped_column(JsonB)
     benefits: Mapped[str | None] = mapped_column(Text)
+    # автор курса: только он может менять курс, уровни, модули, уроки и вопросы
+    created_by: Mapped[int | None] = mapped_column(
+        BigInt, ForeignKey("users.id", ondelete="SET NULL")
+    )
 
     levels: Mapped[list["Level"]] = relationship(
         back_populates="course",

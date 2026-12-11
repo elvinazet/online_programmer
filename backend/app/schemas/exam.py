@@ -2,43 +2,59 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.exam import AttemptEventType, AttemptStatus
 from app.models.quiz import QuestionType
 
 
+def _small_answer(value):
+    """Ответ — число, строка до 300 символов или список до 50 чисел. Иначе 422."""
+    if value is None or isinstance(value, (int, float)) and not isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        if len(value) > 300:
+            raise ValueError("Слишком длинный ответ")
+        return value
+    if isinstance(value, list) and len(value) <= 50 and all(
+        isinstance(v, int) and not isinstance(v, bool) for v in value
+    ):
+        return value
+    raise ValueError("Недопустимый формат ответа")
+
+
 # --- Конструктор (учитель) ---
 class ExamCreate(BaseModel):
-    title: str
+    title: str = Field(min_length=1, max_length=255)
     target_level_id: int | None = None
     level_from_id: int | None = None
-    duration_seconds: int = 7200
-    pass_threshold: float = 0.7
-    retake_delay_days: int = 3
-    practical_weight: float = 0.5
-    theory_weight: float = 0.5
+    duration_seconds: int = Field(7200, ge=60, le=6 * 3600)
+    # порог не ниже 30%: иначе экзамен сдаётся «ни за что» (и даёт звёзды)
+    pass_threshold: float = Field(0.7, ge=0.3, le=1.0)
+    retake_delay_days: int = Field(3, ge=0, le=365)
+    practical_weight: float = Field(0.5, ge=0, le=1)
+    theory_weight: float = Field(0.5, ge=0, le=1)
 
 
 class ExamUpdate(BaseModel):
-    title: str | None = None
+    title: str | None = Field(None, min_length=1, max_length=255)
     is_published: bool | None = None
-    duration_seconds: int | None = None
-    pass_threshold: float | None = None
-    retake_delay_days: int | None = None
-    practical_weight: float | None = None
-    theory_weight: float | None = None
+    duration_seconds: int | None = Field(None, ge=60, le=6 * 3600)
+    pass_threshold: float | None = Field(None, ge=0.3, le=1.0)
+    retake_delay_days: int | None = Field(None, ge=0, le=365)
+    practical_weight: float | None = Field(None, ge=0, le=1)
+    theory_weight: float | None = Field(None, ge=0, le=1)
     target_level_id: int | None = None
 
 
 class ExamPracticalAdd(BaseModel):
     problem_id: int
-    max_score: int = 100
+    max_score: int = Field(100, ge=1, le=1000)
 
 
 class ExamTheoryAdd(BaseModel):
     module_id: int
-    num_questions: int = 5
+    num_questions: int = Field(5, ge=1, le=100)
 
 
 class ExamOut(BaseModel):
@@ -97,13 +113,15 @@ class AttemptDetail(BaseModel):
     result: AttemptResult | None = None
 
 
-class SaveAnswersRequest(BaseModel):
-    answers: list["SavedAnswer"]
-
-
 class SavedAnswer(BaseModel):
     attempt_question_id: int
     answer: Any
+
+    _check = field_validator("answer")(classmethod(lambda cls, v: _small_answer(v)))
+
+
+class SaveAnswersRequest(BaseModel):
+    answers: list[SavedAnswer] = Field(max_length=200)
 
 
 class EventRequest(BaseModel):

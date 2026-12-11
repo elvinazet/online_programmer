@@ -29,7 +29,7 @@ def create_email_verification(db: Session, user: User) -> str:
     db.add(
         EmailVerificationToken(
             user_id=user.id,
-            token=raw,
+            token=hash_opaque_token(raw),  # в БД — только хэш, сам токен уходит в письме
             expires_at=_utcnow() + timedelta(hours=settings.email_verification_ttl_hours),
         )
     )
@@ -41,7 +41,7 @@ def create_password_reset(db: Session, user: User) -> str:
     db.add(
         PasswordResetToken(
             user_id=user.id,
-            token=raw,
+            token=hash_opaque_token(raw),
             expires_at=_utcnow() + timedelta(hours=settings.password_reset_ttl_hours),
         )
     )
